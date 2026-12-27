@@ -430,6 +430,13 @@ async function removeKahoot(kahoot) {
 }
 
 /* ===== Zámek stránky ===== */
+// Heslo si pamatujeme v tomto prohlížeči, aby se po obnovení stránky nezadávalo znovu
+const REMEMBER_KEY = "kahoot-heslo";
+const remember = {
+  get() { try { return localStorage.getItem(REMEMBER_KEY); } catch { return null; } },
+  set(value) { try { localStorage.setItem(REMEMBER_KEY, value); } catch {} },
+  clear() { try { localStorage.removeItem(REMEMBER_KEY); } catch {} },
+};
 function setUnlocked(unlocked) {
   canEdit = unlocked;
   $("#gate").hidden = unlocked;
@@ -452,8 +459,6 @@ async function sha256(text) {
 // S Firebase heslo ověřuje server, bez něj porovnáme otisk
 async function login(password) {
   if (auth) {
-    // prohlížeč si přihlášení pamatuje, dokud neklikneš na Zamknout
-    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
     await auth.signInWithEmailAndPassword(ADMIN_EMAIL, password);
     return;
   }
@@ -461,17 +466,45 @@ async function login(password) {
   setUnlocked(true);
 }
 
-function setupLock() {
-  if (auth) auth.onAuthStateChanged((user) => setUnlocked(Boolean(user)));
-  else setUnlocked(false);
+// Po načtení stránky se zkusíme přihlásit uloženým heslem
+async function autoLogin() {
+  const saved = remember.get();
+  if (!saved) return setUnlocked(false);
+  try {
+    await login(saved);
+  } catch (error) {
+    // při výpadku internetu heslo nemažeme
+    if (error.code !== "auth/network-request-failed") remember.clear();
+    setUnlocked(false);
+  }
+}
 
-  $("#logoutBtn").addEventListener("click", () => (auth ? auth.signOut() : setUnlocked(false)));
+function setupLock() {
+  if (auth) {
+    let firstCheck = true;
+    auth.onAuthStateChanged((user) => {
+      if (user) setUnlocked(true);
+      else if (firstCheck) autoLogin();
+      else setUnlocked(false);
+      firstCheck = false;
+    });
+  } else {
+    autoLogin();
+  }
+
+  $("#logoutBtn").addEventListener("click", () => {
+    remember.clear();
+    if (auth) auth.signOut();
+    else setUnlocked(false);
+  });
 
   $("#loginForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     $("#loginError").textContent = "";
+    const password = event.target.elements.password.value;
     try {
-      await login(event.target.elements.password.value);
+      await login(password);
+      remember.set(password);
     } catch (error) {
       $("#loginError").textContent = "Přihlášení se nepovedlo. " + (error.code || "Špatné heslo.");
     }
