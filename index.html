@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kahoot rozcestník</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%238b5cf6%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23ec4899%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22url%28%23g%29%22/%3E%3Cpath%20d%3D%22M36%208%2016%2036h13l-3%2020%2022-30H34z%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E">
   <style>
 /* ===== Barvy a základ ===== */
 :root {
@@ -110,6 +111,10 @@ input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visib
 .play:hover { filter: none; }  /* filtr by klikací plochu zmenšil jen na tlačítko */
 .foot button { position: relative; z-index: 1; }  /* Upravit a Smazat zůstávají nad plochou */
 
+/* ===== Ikonka ===== */
+.logo { display: block; width: 72px; height: 72px; margin: 0 auto 14px; }
+.gate h2 { text-align: center; }
+
 /* ===== Zámek ===== */
 .gate { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
 .gate form {
@@ -150,7 +155,8 @@ dialog input, dialog textarea { background: var(--bg); resize: vertical; }
   <!-- Zámek: stránka se ukáže až po zadání hesla -->
   <div id="gate" class="gate">
     <form id="loginForm">
-      <h2>🔒 Kahoot rozcestník</h2>
+      <img class="logo" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%238b5cf6%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23ec4899%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22url%28%23g%29%22/%3E%3Cpath%20d%3D%22M36%208%2016%2036h13l-3%2020%2022-30H34z%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E" alt="">
+      <h2>Kahoot rozcestník</h2>
       <label>Heslo
         <input name="password" type="password" required autocomplete="current-password" autofocus>
       </label>
@@ -161,6 +167,7 @@ dialog input, dialog textarea { background: var(--bg); resize: vertical; }
 
   <div id="app" hidden>
   <header class="hero">
+    <img class="logo" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%238b5cf6%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23ec4899%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22url%28%23g%29%22/%3E%3Cpath%20d%3D%22M36%208%2016%2036h13l-3%2020%2022-30H34z%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E" alt="">
     <h1>Kahoot <span>rozcestník</span></h1>
     <p>Všechny kvízy na jednom místě. Vyber si a hraj.</p>
   </header>
