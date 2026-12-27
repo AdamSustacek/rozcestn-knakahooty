@@ -110,6 +110,21 @@ input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visib
 .play:hover { filter: none; }  /* filtr by klikací plochu zmenšil jen na tlačítko */
 .foot button { position: relative; z-index: 1; }  /* Upravit a Smazat zůstávají nad plochou */
 
+/* ===== Zámek ===== */
+.gate { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.gate form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(360px, 100%);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 28px;
+}
+.gate label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); }
+.gate input { background: var(--bg); }
+
 /* ===== Dialogy ===== */
 dialog {
   margin: auto;
@@ -132,6 +147,19 @@ dialog input, dialog textarea { background: var(--bg); resize: vertical; }
   </style>
 </head>
 <body>
+  <!-- Zámek: stránka se ukáže až po zadání hesla -->
+  <div id="gate" class="gate">
+    <form id="loginForm">
+      <h2>🔒 Kahoot rozcestník</h2>
+      <label>Heslo
+        <input name="password" type="password" required autocomplete="current-password" autofocus>
+      </label>
+      <p class="error" id="loginError" role="alert"></p>
+      <button type="submit" class="btn primary">Vstoupit</button>
+    </form>
+  </div>
+
+  <div id="app" hidden>
   <header class="hero">
     <h1>Kahoot <span>rozcestník</span></h1>
     <p>Všechny kvízy na jednom místě. Vyber si a hraj.</p>
@@ -141,14 +169,16 @@ dialog input, dialog textarea { background: var(--bg); resize: vertical; }
     <!-- Ovládací lišta -->
     <div class="toolbar">
       <input id="search" type="search" placeholder="Hledat kahoot…" aria-label="Hledat kahoot">
-      <button id="loginBtn" class="btn ghost">Přihlásit správce</button>
-      <button id="addBtn" class="btn primary" hidden>+ Přidat kahoot</button>
+      <button id="logoutBtn" class="btn ghost">Zamknout</button>
+      <button id="addBtn" class="btn primary">+ Přidat kahoot</button>
     </div>
 
     <nav id="filters" class="filters" aria-label="Kategorie"></nav>
     <p id="status" class="status" role="status"></p>
     <section id="grid" class="grid"></section>
   </main>
+
+  </div>
 
   <!-- Okno pro přidání / úpravu -->
   <dialog id="editDialog">
@@ -175,20 +205,6 @@ dialog input, dialog textarea { background: var(--bg); resize: vertical; }
     </form>
   </dialog>
 
-  <!-- Přihlášení správce  -->
-  <dialog id="loginDialog">
-    <form id="loginForm">
-      <h2>Přihlášení správce</h2>
-      <label>Heslo
-        <input name="password" type="password" required autocomplete="current-password" autofocus>
-      </label>
-      <p class="error" id="loginError"></p>
-      <div class="actions">
-        <button type="button" class="btn ghost" data-close>Zrušit</button>
-        <button type="submit" class="btn primary">Přihlásit</button>
-      </div>
-    </form>
-  </dialog>
 
   <!-- Firebase knihovny (použijí se jen když vyplníš FIREBASE_CONFIG) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -202,7 +218,14 @@ dialog input, dialog textarea { background: var(--bg); resize: vertical; }
    FIREBASE_CONFIG = null  -> ukládá se jen v tomto prohlížeči
    FIREBASE_CONFIG = {...} -> ukládá se do Firestore, vidí všichni
    ===================================================== */
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAbZbvHMlLhXWAnZ523uiv_LMzDjXWupmc",
+  authDomain: "kahootrozcestnik.firebaseapp.com",
+  projectId: "kahootrozcestnik",
+  storageBucket: "kahootrozcestnik.firebasestorage.app",
+  messagingSenderId: "114407244939",
+  appId: "1:114407244939:web:4c5ca2a7c1c495750a808e",
+};
 
 // Účet správce ve Firebase Authentication (heslo nastavíš tam)
 const ADMIN_EMAIL = "admin@kahoot.local";
@@ -218,7 +241,7 @@ const COLORS = ["#e21b3c", "#1368ce", "#d89e00", "#26890c", "#7c3aed", "#db2777"
 let kahoots = [];          // všechny uložené kahooty
 let activeCategory = "";   // "" = všechny
 let editingId = null;      // null = přidáváme nový
-let canEdit = false;       // true po přihlášení správce
+let canEdit = false;       // true po zadání hesla
 let store;                 // úložiště (místní nebo Firebase)
 let auth = null;
 
@@ -235,6 +258,7 @@ function createLocalStore() {
   };
   return {
     start() { kahoots = load(); render(); },
+    stop() { kahoots = []; },
     async save(id, data) {
       const list = load();
       if (id) write(list.map((k) => (k.id === id ? { ...k, ...data } : k)));
@@ -249,10 +273,17 @@ function createFirebaseStore() {
   firebase.initializeApp(FIREBASE_CONFIG);
   auth = firebase.auth();
   const collection = firebase.firestore().collection("kahoots");
+  let unsubscribe = null;
   return {
+    stop() {
+      if (unsubscribe) unsubscribe();
+      unsubscribe = null;
+      kahoots = [];
+    },
     start() {
+      this.stop();
       $("#status").textContent = "Načítám…";
-      collection.orderBy("created", "desc").onSnapshot(
+      unsubscribe = collection.orderBy("created", "desc").onSnapshot(
         (snapshot) => {
           kahoots = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
           render();
@@ -391,12 +422,19 @@ async function removeKahoot(kahoot) {
   catch { alert("Smazání se nepovedlo."); }
 }
 
-/* ===== Přihlášení správce (jen heslem) ===== */
-function setAdmin(isAdmin) {
-  canEdit = isAdmin;
-  $("#addBtn").hidden = !isAdmin;
-  $("#loginBtn").textContent = isAdmin ? "Odhlásit" : "Přihlásit správce";
-  render();
+/* ===== Zámek stránky ===== */
+function setUnlocked(unlocked) {
+  canEdit = unlocked;
+  $("#gate").hidden = unlocked;
+  $("#app").hidden = !unlocked;
+  $("#loginForm").reset();
+  if (unlocked) {
+    store.start();   // data načteme až po odemčení
+  } else {
+    store.stop();
+    $("#grid").replaceChildren();
+    document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+  }
 }
 
 async function sha256(text) {
@@ -407,30 +445,27 @@ async function sha256(text) {
 // S Firebase heslo ověřuje server, bez něj porovnáme otisk
 async function login(password) {
   if (auth) {
+    // přihlášení platí jen do zavření karty, pak se zeptáme znovu
+    await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
     await auth.signInWithEmailAndPassword(ADMIN_EMAIL, password);
     return;
   }
   if (await sha256(password) !== PASSWORD_HASH) throw new Error("wrong password");
-  setAdmin(true);
+  setUnlocked(true);
 }
 
-function setupLogin() {
-  if (auth) auth.onAuthStateChanged((user) => setAdmin(Boolean(user)));
+function setupLock() {
+  if (auth) auth.onAuthStateChanged((user) => setUnlocked(Boolean(user)));
 
-  $("#loginBtn").addEventListener("click", () => {
-    if (canEdit) return auth ? auth.signOut() : setAdmin(false);
-    $("#loginForm").reset();
-    $("#loginError").textContent = "";
-    $("#loginDialog").showModal();
-  });
+  $("#logoutBtn").addEventListener("click", () => (auth ? auth.signOut() : setUnlocked(false)));
 
   $("#loginForm").addEventListener("submit", async (event) => {
     event.preventDefault();
+    $("#loginError").textContent = "";
     try {
       await login(event.target.elements.password.value);
-      $("#loginDialog").close();
-    } catch {
-      $("#loginError").textContent = "Přihlášení se nepovedlo. Zkontroluj heslo.";
+    } catch (error) {
+      $("#loginError").textContent = "Přihlášení se nepovedlo. " + (error.code || "Špatné heslo.");
     }
   });
 }
@@ -443,8 +478,7 @@ document.querySelectorAll("[data-close]").forEach((b) =>
 );
 
 store = FIREBASE_CONFIG ? createFirebaseStore() : createLocalStore();
-setupLogin();
-store.start();
+setupLock();
   </script>
 </body>
 </html>
